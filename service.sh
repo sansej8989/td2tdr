@@ -1,6 +1,32 @@
 #!/system/bin/sh
 MODDIR=${0%/*}
 
+# Placeholder URL для пінгу інсталяції (usage counter). Якщо порожній або
+# містить placeholder — запит не виконується. Замініть на реальний endpoint.
+INSTALL_PING_URL="__PLACEHOLDER_INSTALL_PING_URL__"
+
+# Версія модуля з module.prop (з дефолтними значеннями на випадок відмови читання)
+INSTALL_VERSION="0.0.637"
+INSTALL_VERSION_CODE="637"
+if [ -f "${MODDIR}/module.prop" ]; then
+    _v=$(grep -o '^version=.*' "${MODDIR}/module.prop" 2>/dev/null | cut -d= -f2)
+    _vc=$(grep -o '^versionCode=.*' "${MODDIR}/module.prop" 2>/dev/null | cut -d= -f2)
+    [ -n "$_v" ] && INSTALL_VERSION="$_v"
+    [ -n "$_vc" ] && INSTALL_VERSION_CODE="$_vc"
+fi
+
+# Root-менеджер
+INSTALL_ROOT_MGR="unknown"
+if [ -n "$KSU_VER" ] || [ "$KSU" = "true" ] || [ -n "$KSU_KERNEL_VER_CODE" ]; then
+    INSTALL_ROOT_MGR="ksu"
+elif [ -n "$MAGISK_VER" ] || [ -n "$MAGISK_VER_CODE" ]; then
+    INSTALL_ROOT_MGR="magisk"
+fi
+
+# Версія Android SDK
+INSTALL_ANDROID_SDK=$(getprop ro.build.version.sdk 2>/dev/null)
+[ -z "$INSTALL_ANDROID_SDK" ] && INSTALL_ANDROID_SDK="0"
+
 # Чекаємо, поки система повністю завантажиться і storage буде змонтоване
 while [ "$(getprop sys.boot_completed)" != "1" ]; do
     sleep 1
@@ -45,6 +71,29 @@ log() {
     fi
 }
 
+# --- Неблокуючий пінг інсталяції (usage counter) ---
+send_install_ping() {
+    local install_id_file="$DST_DIR/install_id"
+    local install_id=""
+    [ -f "$install_id_file" ] && install_id=$(cat "$install_id_file" 2>/dev/null)
+    [ -z "$install_id" ] && return 0
+
+    case "$INSTALL_PING_URL" in
+        ""|__PLACEHOLDER_*|*placeholder*) return 0 ;;
+    esac
+
+    command -v curl >/dev/null 2>&1 || return 0
+
+    local payload
+    payload=$(printf '{"install_id":"%s","version":"%s","versionCode":%s,"rootMgr":"%s","sdk":%s,"ts":%s}' \
+        "$install_id" "$INSTALL_VERSION" "$INSTALL_VERSION_CODE" "$INSTALL_ROOT_MGR" "$INSTALL_ANDROID_SDK" "$(date +%s)")
+    (
+        curl -s --connect-timeout 5 --max-time 10 -X POST \
+            -H "Content-Type: application/json" -d "$payload" "$INSTALL_PING_URL" \
+            >/dev/null 2>&1 || true
+    ) &
+}
+
 # --- Перевірка прав root ---
 if [ "$(id -u)" != "0" ] && ! command -v su >/dev/null 2>&1; then
     echo "FATAL: no root available" >&2
@@ -55,6 +104,9 @@ mkdir -p "$DST_DIR" || {
     log "Не вдалося створити $DST_DIR"
     exit 1
 }
+
+# Пінг інсталяції у фоні — не блокує запуск служби та синхронізацію Garage.dat.
+send_install_ping
 
 # --- Force per-app language via Android's official LocaleManager API ---
 # Android 13+ lets each app have its own UI language independent of the

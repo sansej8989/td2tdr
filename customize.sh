@@ -30,6 +30,30 @@ chmod 0775 "$NEW_DATA_DIR" 2>/dev/null
 chown 1023:1023 "$NEW_DATA_DIR" 2>/dev/null || chown media_rw:media_rw "$NEW_DATA_DIR" 2>/dev/null
 restorecon "$NEW_DATA_DIR" 2>/dev/null || chcon u:object_r:media_rw_data_file:s0 "$NEW_DATA_DIR" 2>/dev/null
 
+# --- Локальний ідентифікатор інсталяції (UUID) ---
+# Генерується один раз, зберігається у постійній теці даних, не перезаписується
+# при оновленні модуля чи повторному запуску інсталятора.
+INSTALL_ID_FILE="$NEW_DATA_DIR/install_id"
+if [ ! -f "$INSTALL_ID_FILE" ]; then
+    INSTALL_ID=""
+    if [ -r /dev/urandom ]; then
+        INSTALL_ID=$(head -c 16 /dev/urandom 2>/dev/null | od -An -tx1 | tr -d ' \n')
+    fi
+    [ -z "$INSTALL_ID" ] && INSTALL_ID=$(date +%s%N)$$
+    INSTALL_ID_LEN=$(expr length "$INSTALL_ID" 2>/dev/null || echo 0)
+    if [ "$INSTALL_ID_LEN" -ge 32 ]; then
+        P1=$(expr substr "$INSTALL_ID" 1 8)
+        P2=$(expr substr "$INSTALL_ID" 9 4)
+        P3=$(expr substr "$INSTALL_ID" 13 4)
+        P4=$(expr substr "$INSTALL_ID" 17 4)
+        P5=$(expr substr "$INSTALL_ID" 21 12)
+        INSTALL_ID="${P1}-${P2}-${P3}-${P4}-${P5}"
+    fi
+    if [ -n "$INSTALL_ID" ]; then
+        printf '%s\n' "$INSTALL_ID" > "$INSTALL_ID_FILE" 2>/dev/null || true
+    fi
+fi
+
 # ── Одноразова міграція (тільки при оновленні з build, де ці файли
 #    лежали в теці модуля — вона стирається на кожному оновленні).
 #    Виконуємо ЗАРАЗ, поки стара тека модуля ще жива на диску (до свопу

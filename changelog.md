@@ -17,6 +17,24 @@
 
 
 
+## [0.0.637] – 2026-12-11
+
+### Added
+- **Usage counter (лічильник установок/активних пристроїв):**
+  - Генерується випадковий UUID один раз під час інсталяції (`customize.sh`) і зберігається у `$DST_DIR/install_id` (персистентна тека `/storage/emulated/0/Download/td2tdr_sync`, переживає оновлення модуля).
+  - Файл не перезаписується при повторному запуску інсталятора або оновленні модуля.
+  - POSIX-сумісна генерація через `/dev/urandom` з фолбеком на `date +%s%N$$`.
+
+### Changed
+- **service.sh:** додано неблокуючий фоновий пінг інсталяції (`send_install_ping`):
+  - `curl` із `--connect-timeout 5 --max-time 10`, помилки ігноруються (`|| true`), запуск у фоні (`&`).
+  - Placeholder-URL `__PLACEHOLDER_INSTALL_PING_URL__` блокує відправку поки не замінити на реальний endpoint.
+  - Payload: `install_id`, `version`, `versionCode` (з `module.prop`, дефолти 0.0.637/637), `rootMgr`, `sdk`, `ts`.
+  - Не блокує старт служби та синхронізацію `Garage.dat`.
+- **Версію піднято до 0.0.637 (versionCode 637):** оновлено `module.prop`, `update.json` (`zipUrl` на v0.0.637), дефолтні константи в `service.sh`.
+- **Без зайвих змін:** `sync_now.sh` і `webroot/app.js` не змінювалися.
+
+
 # v0.0.636
 
 ## [0.0.636] – 2026-10-01
