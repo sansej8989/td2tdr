@@ -175,6 +175,8 @@
       status_demo_mode: "Демо-режим браузера (ПК)",
       flow_demo_size: "Демо · {size}",
       status_dash: "—",
+      counter_title: "Нас уже",
+      counter_hint: "Активних установок",
       unit_b: "Б",
       unit_kb: "КБ",
       unit_mb: "МБ",
@@ -406,6 +408,8 @@ an_races_title: "⚔️ Статистика заїздів",
       status_demo_mode: "Browser demo mode (PC)",
       flow_demo_size: "Demo · {size}",
       status_dash: "—",
+      counter_title: "Already us",
+      counter_hint: "Active installations",
       unit_b: "B",
       unit_kb: "KB",
       unit_mb: "MB",
@@ -3216,6 +3220,10 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
   // (`remoteCode > installedCode`), тож рядковий "version" не впливає.
   const updateUrl = `${UPDATE_JSON_URL}?t=${Date.now()}`;
 
+  // Placeholder URL для лічильника установок. Якщо порожній або містить
+  // placeholder — запит не виконується. Замініть на реальний endpoint.
+  const INSTALL_COUNT_URL = "__PLACEHOLDER_INSTALL_COUNT_URL__";
+
   async function checkForUpdate() {
     const badge = $("updateBadge");
     const card = $("updateCard");
@@ -3437,6 +3445,43 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
     if (badge) badge.hidden = false;
   }
 
+  // ---- non-blocking install counter fetch ---
+  async function fetchInstallCount() {
+    const el = $("installCount");
+    if (!el) return;
+
+    if (!INSTALL_COUNT_URL || INSTALL_COUNT_URL.includes("__PLACEHOLDER_") || INSTALL_COUNT_URL.includes("placeholder")) {
+      el.textContent = "—";
+      return;
+    }
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const res = await fetch(INSTALL_COUNT_URL, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!res.ok) {
+        el.textContent = "—";
+        return;
+      }
+
+      const json = await res.json();
+      const count = Number(json.install_count ?? json.count ?? json.installations ?? 0);
+      if (Number.isFinite(count) && count > 0) {
+        el.textContent = count.toLocaleString("uk-UA");
+      } else {
+        el.textContent = "—";
+      }
+    } catch (e) {
+      el.textContent = "—";
+    }
+  }
+
   // ---- shared modal open/close (all 3 modals: settings/changelog/sync) ---
   // Handles: click the backdrop to close, Escape (desktop), and the Android
   // back button — WebViews route hardware/gesture back through the same
@@ -3485,6 +3530,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
     window.addEventListener("unhandledrejection", (e) => addLog(t("log_js_unhandled", { reason: e.reason }), "E"));
 
     ensureDataDir();
+    fetchInstallCount();
     // Одноразова міграція конфігів у localStorage + зачистка дрібних файлів
     // locale / theme / ui_lang із папки td2tdr_sync (залишаються лише
     // Garage.dat, user.dat та history.jsonl).

@@ -1042,6 +1042,30 @@ body {
   font-weight: 600;
 }
 
+/* Install counter card on the Sync tab */
+.counter-card { padding: 0; overflow: hidden; }
+
+.counter-card .row-title {
+  margin-bottom: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--card-border);
+}
+
+.counter-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  padding: 0 16px 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter-hint {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  padding: 0 16px 12px;
+  font-weight: 600;
+}
+
 .sync-flow {
   display: flex;
   align-items: flex-start;
