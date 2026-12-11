@@ -1269,6 +1269,8 @@ an_accuracy: "Forecast accuracy: {pct}%",
       if (refreshBtn) refreshBtn.classList.remove("spinning");
       // Гейт головної кнопки: активна лише коли копія реально знайдена
       updateSyncGate(dstReady);
+      // Оновлюємо лічильник установок при оновленні сторінки (fallback "—" зберігається)
+      fetchInstallCount();
     }
   }
 
@@ -3556,6 +3558,8 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
         tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
         panels.forEach((p) => p.classList.toggle("active", p.dataset.panel === name));
         try { localStorage.setItem("td2tdr_tab", name); } catch (e) {}
+        // Оновлюємо лічильник установок при вході на вкладку синхронізації
+        if (name === "sync") fetchInstallCount();
       };
       tabBtns.forEach((btn) => {
         btn.addEventListener("click", () => activateTab(btn.dataset.tab));
