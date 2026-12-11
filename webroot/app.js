@@ -38,6 +38,7 @@
     ui_lang: "td2tdr_ui_lang",
     theme: "td2tdr_theme",
     game_locale: "td2tdr_game_locale",
+    backup: "td2tdr_backup_enabled",
   };
   function lsGet(key) {
     try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -399,6 +400,11 @@ an_races_title: "⚔️ Статистика заїздів",
       settings_default: "За замовч.",
       settings_save: "Зберегти",
       settings_close: "Закрити",
+      settings_backup: "Щоденні бекапи",
+      settings_backup_on: "Увімкнено",
+      settings_backup_off: "Виклюмкнено",
+      settings_backup_path: "Шлях бекапів",
+      settings_backup_note: "Бекапи зберігаються у Download/td2tdr_sync/backups, переживають оновлення модуля.",
     },
     en: {
       head_sub: "Garage Sync — manual update, local data",
@@ -635,6 +641,11 @@ an_accuracy: "Forecast accuracy: {pct}%",
       settings_default: "Default",
       settings_save: "Save",
       settings_close: "Close",
+      settings_backup: "Daily backups",
+      settings_backup_on: "Enabled",
+      settings_backup_off: "Disabled",
+      settings_backup_path: "Backup path",
+      settings_backup_note: "Backups are stored in Download/td2tdr_sync/backups, survive module updates.",
     },
   };
 
@@ -1510,6 +1521,36 @@ an_accuracy: "Forecast accuracy: {pct}%",
       $("srcPathDisplay").textContent = s.src || SRC;
       $("dstPathDisplay").textContent = s.dst || DST_DIR;
     } catch (e) {}
+  }
+
+  // ---- daily backup control -----------------------------------------------
+  const BACKUP_DIR = `${DST_DIR}/backups`;
+  const BACKUP_CONF = `${DST_DIR}/backup.conf`;
+
+  function loadBackupSetting() {
+    try { return localStorage.getItem(CFG_KEYS.backup) === "1"; } catch (e) { return false; }
+  }
+  function saveBackupSetting(enabled) {
+    try { localStorage.setItem(CFG_KEYS.backup, enabled ? "1" : "0"); } catch (e) {}
+    writeBackupConf(enabled);
+  }
+  function writeBackupConf(enabled) {
+    if (!hasKsu()) return;
+    exec(`echo "enabled=${enabled ? 1 : 0}" > ${shellQuote(BACKUP_CONF)}`).catch(() => {});
+  }
+  function initBackupSwitch() {
+    const sw = $("backupSwitch");
+    const pathEl = $("backupPathDisplay");
+    if (!sw) return;
+    if (pathEl) pathEl.textContent = BACKUP_DIR;
+    sw.querySelectorAll(".theme-opt").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.backupChoice === (loadBackupSetting() ? "on" : "off"));
+      btn.addEventListener("click", () => {
+        const enabled = btn.dataset.backupChoice === "on";
+        saveBackupSetting(enabled);
+        sw.querySelectorAll(".theme-opt").forEach((b) => b.classList.toggle("active", b.dataset.backupChoice === btn.dataset.backupChoice));
+      });
+    });
   }
 
   // ---- garage stats (parses the synced Garage.dat locally) --------------
@@ -3721,6 +3762,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
     if (saveLangBtn) saveLangBtn.addEventListener("click", applyLocale);
 
     loadSettings();
+    initBackupSwitch();
     loadChangelog();
     checkForUpdate();
     initThemeSwitch();

@@ -38,6 +38,7 @@ SRC_USER="/storage/emulated/0/Android/data/com.hutchgames.cccg/files/user.dat"
 DST_DIR="/storage/emulated/0/Download/td2tdr_sync"
 DST="$DST_DIR/Garage.dat"
 DST_USER="$DST_DIR/user.dat"
+BACKUP_CONF="$DST_DIR/backup.conf"
 LOG="$MODDIR/sync.log"
 LOG_MAX_LINES=200
 
@@ -177,6 +178,37 @@ maybe_force_history() {
     fi
 }
 
+# --- щоденний бекап (22:00–23:00) -----------------------------------------
+backup_enabled() {
+    [ -f "$BACKUP_CONF" ] || return 1
+    grep -q '^enabled=1$' "$BACKUP_CONF" 2>/dev/null
+}
+
+backup_done_today() {
+    local MARKER="$DST_DIR/backups/.last_backup"
+    [ -f "$MARKER" ] || return 1
+    grep -q "^$(date +%Y-%m-%d)$" "$MARKER" 2>/dev/null
+}
+
+mark_backup_done() {
+    local MARKER="$DST_DIR/backups/.last_backup"
+    mkdir -p "$DST_DIR/backups" 2>/dev/null || true
+    echo "$(date +%Y-%m-%d)" > "$MARKER" 2>/dev/null || true
+}
+
+do_daily_backup_check() {
+    local HOUR
+    HOUR=$(date +%H)
+    # Вікно 22:00–23:00 (година 22 або 23)
+    if [ "$HOUR" -eq 22 ] || [ "$HOUR" -eq 23 ]; then
+        if backup_enabled && ! backup_done_today; then
+            log "daily backup: вікно 22:00–23:00, бекапи увімкнені, ще не робилися сьогодні"
+            sh "${MODDIR}/sync_now.sh" do_daily_backup
+            mark_backup_done
+        fi
+    fi
+}
+
 # Якщо є inotifywait (busybox) — стежимо за файлом у реальному часі
 if command -v inotifywait >/dev/null 2>&1; then
     log "Запускаю режим стеження через inotifywait"
@@ -187,6 +219,7 @@ if command -v inotifywait >/dev/null 2>&1; then
         # Якщо inotifywait нічого не дав за HISTORY_FORCE_INTERVAL секунд
         # (через -t), все одно виконуємо sync для запису знімка.
         maybe_force_history
+        do_daily_backup_check
     done
 else
     # Резервний варіант — періодична перевірка за розміром + mtime.
@@ -221,5 +254,6 @@ else
         # навіть якщо mtime файлу не змінився (гра могла оновити лише user.dat
         # або просто тримати сесію без збереження Garage.dat).
         maybe_force_history
+        do_daily_backup_check
     done
 fi

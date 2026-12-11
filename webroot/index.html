@@ -302,6 +302,20 @@
           </div>
 
           <div class="modal-field">
+            <label class="modal-label" data-i18n="settings_backup">Щоденні бекапи</label>
+            <div class="theme-switch" id="backupSwitch" role="tablist">
+              <button type="button" class="theme-opt" data-backup-choice="on">
+                <span data-i18n="settings_backup_on">Увімкнено</span>
+              </button>
+              <button type="button" class="theme-opt" data-backup-choice="off">
+                <span data-i18n="settings_backup_off">Виклюмкнено</span>
+              </button>
+            </div>
+            <span id="backupPathDisplay" class="modal-hint modal-hint-path"></span>
+            <div class="modal-field-note">ℹ️ <span data-i18n="settings_backup_note">Бекапи зберігаються у Download/td2tdr_sync/backups, переживають оновлення модуля.</span></div>
+          </div>
+
+          <div class="modal-field">
             <label class="modal-label" data-i18n="settings_src_path">Шлях джерела</label>
             <span id="srcPathDisplay" class="modal-hint modal-hint-path" data-i18n="settings_not_selected">Не вибрано</span>
           </div>

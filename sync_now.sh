@@ -21,6 +21,7 @@ else
     DST_DIR="/storage/emulated/0/Download/td2tdr_sync"
 fi
 PUB_DIR="/storage/emulated/0/Download/td2tdr_sync"
+BACKUP_DIR="$DST_DIR/backups"
 
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOG"
@@ -63,6 +64,12 @@ if ! acquire_lock; then
     log "PID-lock: попередній sync_now.sh ще виконується — запуск пропущено"
     echo "sync already in progress" >&2
     exit 0
+fi
+
+# ----- argumentos: do_daily_backup -----
+if [ "$1" = "do_daily_backup" ]; then
+    do_daily_backup
+    exit $?
 fi
 
 # ----- v0.0.516: фоновий автозапис знімка в history.jsonl -----
@@ -407,5 +414,27 @@ log "Синхронізовано: $SRC -> ${DST_DIR}/Garage.dat"
 # cron, adb shell тощо).
 record_history_snapshot "$DST_DIR" "$DST_DIR_ALT" "$DST_USER" "$DST" || \
     log "history snapshot: помилка запису (не критично)"
+
+# ----- щоденний бекап (викликається з service.sh о 22:00–23:00) -----
+do_daily_backup() {
+    local TS BACKUP_DEST SRC_FILE
+    TS=$(date +%Y%m%d_%H%M%S)
+    BACKUP_DEST="$BACKUP_DIR/backup_$TS"
+    mkdir -p "$BACKUP_DEST" 2>/dev/null || {
+        log "do_daily_backup: не вдалося створити $BACKUP_DEST"
+        return 1
+    }
+    for SRC_FILE in "$DST_DIR/history.jsonl" "$DST_DIR/Garage.dat" "$DST_DIR/user.dat" "$DST_DIR/install_id"; do
+        if [ -f "$SRC_FILE" ]; then
+            cp -f "$SRC_FILE" "$BACKUP_DEST/$(basename "$SRC_FILE")" 2>>"$LOG" || \
+                log "do_daily_backup: копіювання $SRC_FILE не вдалося"
+        fi
+    done
+    # Мітка про завершення бекапу сьогодні (захист від дублів)
+    mkdir -p "$BACKUP_DIR" 2>/dev/null || true
+    echo "$(date +%Y-%m-%d)" > "$BACKUP_DIR/.last_backup" 2>/dev/null || true
+    log "do_daily_backup: бекап у $BACKUP_DEST"
+    return 0
+}
 
 exit 0
