@@ -1,6 +1,7 @@
 # Локальні та збірочні артефакти
 temp/
 dist/
+.kilo/
 *.zip
 sync.log
 history.jsonl
