@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.641] – 2026-12-12
+
+### Fixed
+- **WebUI: виправлено опечатку "Виклюмкнено" → "Вимкнено" у перемикачі щоденних бекапів** (`webroot/app.js`, `webroot/index.html`).
+- **WebUI: додано `overflow-wrap: break-word;` до `.modal-hint-path`** для коректного переносу шляху бекапів (`webroot/style.css`).
+
+
 ## [0.0.640] – 2026-12-12
 
 ### Added
