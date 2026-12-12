@@ -6,8 +6,8 @@ MODDIR=${0%/*}
 INSTALL_PING_URL="__PLACEHOLDER_INSTALL_PING_URL__"
 
 # Версія модуля з module.prop (з дефолтними значеннями на випадок відмови читання)
-INSTALL_VERSION="0.0.639"
-INSTALL_VERSION_CODE="639"
+INSTALL_VERSION="0.0.640"
+INSTALL_VERSION_CODE="640"
 if [ -f "${MODDIR}/module.prop" ]; then
     _v=$(grep -o '^version=.*' "${MODDIR}/module.prop" 2>/dev/null | cut -d= -f2)
     _vc=$(grep -o '^versionCode=.*' "${MODDIR}/module.prop" 2>/dev/null | cut -d= -f2)
