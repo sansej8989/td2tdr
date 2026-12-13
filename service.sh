@@ -190,21 +190,19 @@ backup_done_today() {
     grep -q "^$(date +%Y-%m-%d)$" "$MARKER" 2>/dev/null
 }
 
-mark_backup_done() {
-    local MARKER="$DST_DIR/backups/.last_backup"
-    mkdir -p "$DST_DIR/backups" 2>/dev/null || true
-    echo "$(date +%Y-%m-%d)" > "$MARKER" 2>/dev/null || true
-}
-
 do_daily_backup_check() {
-    local HOUR
+    local HOUR enabled done_today result
     HOUR=$(date +%H)
-    # Вікно 22:00–23:00 (година 22 або 23)
-    if [ "$HOUR" -eq 22 ] || [ "$HOUR" -eq 23 ]; then
-        if backup_enabled && ! backup_done_today; then
-            log "daily backup: вікно 22:00–23:00, бекапи увімкнені, ще не робилися сьогодні"
+    HOUR=${HOUR#0}
+    # Вікно 22:00 і пізніше (без верхньої межі)
+    if [ "$HOUR" -ge 22 ]; then
+        if backup_enabled; then enabled=1; else enabled=0; fi
+        if backup_done_today; then done_today=1; else done_today=0; fi
+        if [ "$enabled" -eq 1 ] && [ "$done_today" -eq 0 ]; then
+            log "daily backup: вікно 22:00+, бекапи увімкнені, ще не робилися сьогодні"
             sh "${MODDIR}/sync_now.sh" do_daily_backup
-            mark_backup_done
+            result=$?
+            log "daily backup: enabled=$enabled done_today=$done_today result=$result"
         fi
     fi
 }
