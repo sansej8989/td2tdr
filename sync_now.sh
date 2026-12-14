@@ -68,23 +68,29 @@ fi
 
 # ----- щоденний бекап (викликається з service.sh о 22:00+) -----
 do_daily_backup() {
-    local TS BACKUP_DEST SRC_FILE BACKUP_OK=1
+    local TS BACKUP_DEST SRC_FILE GAME_DIR BACKUP_OK=1
+    GAME_DIR="${SRC%/*}"
+    [ -d "$GAME_DIR" ] || { log "do_daily_backup: немає папки гри '$GAME_DIR'"; return 1; }
     TS=$(date +%Y%m%d_%H%M%S)
     BACKUP_DEST="$BACKUP_DIR/backup_$TS"
     mkdir -p "$BACKUP_DEST" 2>/dev/null || {
         log "do_daily_backup: не вдалося створити $BACKUP_DEST"
         return 1
     }
-    for SRC_FILE in "$DST_DIR/history.jsonl" "$DST_DIR/Garage.dat" "$DST_DIR/user.dat" "$DST_DIR/install_id"; do
-        if [ -f "$SRC_FILE" ]; then
-            cp -f "$SRC_FILE" "$BACKUP_DEST/$(basename "$SRC_FILE")" 2>>"$LOG" || {
-                log "do_daily_backup: копіювання $SRC_FILE не вдалося"
-                BACKUP_OK=0
-            }
-        fi
+    # ponytail: гра може писати файл у момент cp (можливий неповний знімок);
+    # апгрейд: копіювати при закритій грі або через cp + перевірку розміру.
+    # Підпапки (il2cpp, mb, Unity, UnityCache, StreamingAssets) пропускаємо через [ -f ].
+    for SRC_FILE in "$GAME_DIR"/* "$DST_DIR/history.jsonl" "$DST_DIR/install_id"; do
+        [ -f "$SRC_FILE" ] || continue
+        cp -f "$SRC_FILE" "$BACKUP_DEST/" 2>>"$LOG" || {
+            log "do_daily_backup: копіювання $SRC_FILE не вдалося"
+            BACKUP_OK=0
+        }
     done
     if [ "$BACKUP_OK" -eq 1 ]; then
         echo "$(date +%Y-%m-%d)" > "$BACKUP_DIR/.last_backup" 2>/dev/null || true
+        # ротація: лишаємо 14 останніх (імена backup_YYYYMMDD_HHMMSS сортуються як текст)
+        ls -1d "$BACKUP_DIR"/backup_* 2>/dev/null | sort -r | tail -n +15 | while read -r d; do rm -rf "$d"; done
         log "do_daily_backup: бекап у $BACKUP_DEST"
         return 0
     else
