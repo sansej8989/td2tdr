@@ -283,6 +283,8 @@ toast_sync_busy: "Синхронізація вже виконується",
       alert_log_sent: "Журнал успішно відправлено",
       alert_log_send_failed: "Не вдалося відправити журнал: {message}",
       toast_path_fixed: "Наразі шлях фіксований модулем; налаштування лише для довідки",
+      toast_share_no_backups: "Немає бекапів",
+      toast_share_failed: "Помилка архіву",
       log_console_cleared: "Консоль очищено",
       log_analytics_history_cleared: "Історію аналітики очищено",
 
@@ -405,6 +407,7 @@ an_races_title: "⚔️ Статистика заїздів",
       settings_backup_off: "Вимкнено",
       settings_backup_path: "Шлях бекапів",
       settings_backup_note: "Бекапи зберігаються у Download/td2tdr_sync/backups, переживають оновлення модуля.",
+      settings_share_backups: "Поділитися бекапами",
     },
     en: {
       head_sub: "Garage Sync — manual update, local data",
@@ -520,6 +523,8 @@ toast_sync_busy: "Sync already in progress",
       alert_log_sent: "Log sent successfully",
       alert_log_send_failed: "Couldn't send the log: {message}",
       toast_path_fixed: "The path is fixed by the module for now; this setting is for reference only",
+      toast_share_no_backups: "No backups to share",
+      toast_share_failed: "Archive error",
       log_console_cleared: "Console cleared",
       log_analytics_history_cleared: "Analytics history cleared",
 
@@ -646,6 +651,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
       settings_backup_off: "Disabled",
       settings_backup_path: "Backup path",
       settings_backup_note: "Backups are stored in Download/td2tdr_sync/backups, survive module updates.",
+      settings_share_backups: "Share backups",
     },
   };
 
@@ -1550,6 +1556,16 @@ an_accuracy: "Forecast accuracy: {pct}%",
         saveBackupSetting(enabled);
         sw.querySelectorAll(".theme-opt").forEach((b) => b.classList.toggle("active", b.dataset.backupChoice === btn.dataset.backupChoice));
       });
+    });
+  }
+
+  function initShareBackups() {
+    const btn = $("shareBackupsBtn");
+    if (!btn) return;
+    btn.addEventListener("click", async () => {
+      const { errno } = await exec(`sh ${shellQuote(MODDIR + "/sync_now.sh")} share_backups`);
+      if (errno === 2) toast(t("toast_share_no_backups"));
+      else if (errno !== 0) toast(t("toast_share_failed"));
     });
   }
 
@@ -3763,6 +3779,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
 
     loadSettings();
     initBackupSwitch();
+    initShareBackups();
     loadChangelog();
     checkForUpdate();
     initThemeSwitch();
