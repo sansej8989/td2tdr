@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.645] – 2026-12-16
+
+### Fixed
+- **Архів «Поділитися бекапами»:** glob `backup_*` розгортається в sh до `-C`, тож tar падав із «No such file or directory» — тепер `share_backups()` робить `cd "$BACKUP_DIR"` перед tar і більше не використовує `-C` з glob'ом.
+- **Права папки `share/`:** архів створювався як root:root `drwx------`, і одержувач не міг його прочитати — тепер архів пишеться напряму в `/storage/emulated/0/Download/td2tdr_sync/share/`, а після tar явно виконуються `chmod 755`/`644`, `chown media_rw:media_rw`, `restorecon -R`.
+- **Кнопка «Поділитися бекапами»:** збільшено до розміру футерних кнопок модалки (`min-height: 44px`, `width: 100%`, `display: block`) — раніше `height: 36px` з `.btn-text` давав ~35px, і текст майже торкався рамки.
+
 ## [0.0.644] – 2026-12-15
 
 ### Added
