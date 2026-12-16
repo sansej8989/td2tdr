@@ -22,7 +22,8 @@ else
 fi
 PUB_DIR="/storage/emulated/0/Download/td2tdr_sync"
 BACKUP_DIR="$DST_DIR/backups"
-SHARE_DIR="$PUB_DIR/share"
+SHARE_DIR="/data/media/0/Download/td2tdr_sync/share"
+SHARE_URI_DIR="/storage/emulated/0/Download/td2tdr_sync/share"
 
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOG"
@@ -109,8 +110,8 @@ share_backups() {
     # Glob backup_* розгортається в поточній папці, ДО -C — тому cd, а не tar -C.
     cd "$BACKUP_DIR" || return 1
     ls -d backup_* >/dev/null 2>&1 || return 2
-    mkdir -p "$SHARE_DIR" 2>/dev/null || return 1
-    rm -f "$ARCHIVE"
+    rm -rf "$SHARE_DIR"
+    mkdir -p "$SHARE_DIR" || return 1
     # backend.dat/deviceid.dat містять токени/ідентифікатори — не ділимося ними.
     if ! tar czf "$ARCHIVE" --exclude='*/backend.dat' --exclude='*/deviceid.dat' backup_* 2>>"$LOG"; then
         log "share_backups: tar не вдався"
@@ -121,7 +122,7 @@ share_backups() {
     chown media_rw:media_rw "$SHARE_DIR" "$SHARE_DIR/backups.tar.gz" 2>/dev/null
     restorecon -R "$SHARE_DIR" 2>/dev/null
     am start -a android.intent.action.SEND -t application/gzip \
-        --eu android.intent.extra.STREAM "file://$ARCHIVE" >/dev/null 2>&1
+        --eu android.intent.extra.STREAM "file://$SHARE_URI_DIR/backups.tar.gz" >/dev/null 2>&1
     log "share_backups: $ARCHIVE"
     return 0
 }
