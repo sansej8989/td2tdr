@@ -2043,6 +2043,15 @@ body {
   border-top: 1px solid var(--card-border);
 }
 
+#shareBackupsBtn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  line-height: 44px;
+  text-align: center;
+}
+
 /* ---------- sync progress steps (inside syncModal) ---------- */
 .sync-steps {
   display: flex;
