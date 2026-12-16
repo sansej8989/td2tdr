@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.0.646] – 2026-12-16
+
+### Fixed
+- **«Поділитися бекапами»:** tar падав із «No such file or directory» (раніше — «Permission denied») на FUSE-шляху `/storage/emulated/0/.../share/`, де root не може створювати файли. Тепер архів пишеться через `/data/media/0/Download/td2tdr_sync/share/` (як бекапи в `do_daily_backup`), а в share intent (`STREAM`) передається URI через `/storage/emulated/0/...`; перед створенням архіву тека `share/` очищується (`rm -rf` + `mkdir -p`).
+
 ## [0.0.645] – 2026-12-16
 
 ### Fixed
