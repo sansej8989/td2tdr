@@ -1,7 +1,7 @@
 {
-  "version": "0.0.646",
-  "versionCode": 646,
-  "zipUrl": "https://github.com/sansej8989/td2tdr/releases/download/v0.0.646/td2tdr_v0.0.646.zip",
+  "version": "0.0.647",
+  "versionCode": 647,
+  "zipUrl": "https://github.com/sansej8989/td2tdr/releases/download/v0.0.647/td2tdr_v0.0.647.zip",
   "sha256": "3C120DFD6076F7194AD22262BD7147161B623F9E5C3FD7CE023D18285D4CBBFD",
   "changelog": "https://raw.githubusercontent.com/sansej8989/td2tdr/master/changelog.md"
 }

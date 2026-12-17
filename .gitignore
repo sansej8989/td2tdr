@@ -9,6 +9,7 @@ history.jsonl
 *.bak
 history.jsonl.tmp*
 *.log
+_audit_tmp/
 
 # IDE
 .vscode/
