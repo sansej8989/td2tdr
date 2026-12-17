@@ -10,6 +10,8 @@
   // raw-шлях до того самого файлу через /data/media (доступний з root).
   const SRC_ROOT = "/data/media/0/Android/data/com.hutchgames.cccg/files/Garage.dat";
   const SRC_USER_ROOT = "/data/media/0/Android/data/com.hutchgames.cccg/files/user.dat";
+  const SRC_ANALYTICS = "/storage/emulated/0/Android/data/com.hutchgames.cccg/files/AnalyticsStats.dat";
+  const SRC_ANALYTICS_ROOT = "/data/media/0/Android/data/com.hutchgames.cccg/files/AnalyticsStats.dat";
   const DST_DIR = "/storage/emulated/0/Download/td2tdr_sync";
   const DST = `${DST_DIR}/Garage.dat`;
   const DST_USER = `${DST_DIR}/user.dat`;
@@ -28,6 +30,8 @@
   const DST_DIR_ALT = "/data/media/0/Download/td2tdr_sync";
   const DST_ALT = `${DST_DIR_ALT}/Garage.dat`;
   const DST_USER_ALT = `${DST_DIR_ALT}/user.dat`;
+  const DST_ANALYTICS = `${DST_DIR}/AnalyticsStats.dat`;
+  const DST_ANALYTICS_ALT = `${DST_DIR_ALT}/AnalyticsStats.dat`;
   const altPath = (p) => p.replace(DST_DIR, DST_DIR_ALT);
 
   // ---- helpers: конфіги UI у localStorage --------------------------------
@@ -318,6 +322,7 @@ toast_sync_busy: "Синхронізація вже виконується",
       an_gold: "Gold",
       an_prestige: "Престиж",
       an_garage_cards: "Карт у гаражі",
+      an_cards_sold: "Карт продано",
        an_races: "Заїзди",
        an_delta_24h: "/ 24г",
       an_record_gain: "Піковий день: <b>+{value}</b> ({date})",
@@ -559,6 +564,7 @@ toast_sync_busy: "Sync already in progress",
       an_gold: "Gold",
       an_prestige: "Prestige",
       an_garage_cards: "Garage cards",
+      an_cards_sold: "Cards sold",
        an_races: "Races",
        an_delta_24h: "/ 24h",
       an_record_gain: "Best day: <b>+{value}</b> ({date})",
@@ -1724,7 +1730,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // можливих артефактів усіченого запису: відкидаємо рядки без валідної
     // ISO-дати або з не-скінченними числовими полями.
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1778,7 +1784,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // імпортів — лишаємо лише один канонічний запис на кожну дату (останній
     // запис у масиві «перебиває» попередні).
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1880,6 +1886,17 @@ an_accuracy: "Forecast accuracy: {pct}%",
     }
   }
 
+  async function getAnalyticsSnapshot() {
+    const data = await readSourceFile(SRC_ANALYTICS, SRC_ANALYTICS_ROOT, DST_ANALYTICS, DST_ANALYTICS_ALT);
+    if (!data) return null;
+    const line = data.split(/\r?\n/).find((l) => l.startsWith("CardsSold="));
+    if (!line) return null;
+    const m = line.match(/^CardsSold=[0-9A-Fa-f]{8},i(-?\d+)$/);
+    if (!m) return null;
+    const value = Number(m[1]);
+    return Number.isFinite(value) ? { cardsSold: value } : null;
+  }
+
   async function recordSnapshotIfNeeded() {
     if (!hasKsu()) return;
     try {
@@ -1900,8 +1917,8 @@ an_accuracy: "Forecast accuracy: {pct}%",
       // сьогоднішнім рядком) — інакше ручний ввід, який живе лише в
       // сьогоднішньому рядку, затирался б наступним dedup'ом у shell.
       const history = await loadHistory();
-      const [res, races] = await Promise.all([getResourceSnapshot(), getRacesSnapshot()]);
-      if (!res && !races) return;
+      const [res, races, analytics] = await Promise.all([getResourceSnapshot(), getRacesSnapshot(), getAnalyticsSnapshot()]);
+      if (!res && !races && !analytics) return;
       const today = todayStr();
       let entry = history.find((h) => h.date === today);
       if (!entry) {
@@ -1921,6 +1938,9 @@ an_accuracy: "Forecast accuracy: {pct}%",
         if (races.battleDraws != null) entry.battleDraws = races.battleDraws;
         if (races.battleLosses != null) entry.battleLosses = races.battleLosses;
         if (races.garageCards != null) entry.garageCards = races.garageCards;
+      }
+      if (analytics) {
+        if (analytics.cardsSold != null) entry.cardsSold = analytics.cardsSold;
       }
       history.sort((a, b) => a.date.localeCompare(b.date));
       await saveHistory(history);
@@ -3022,6 +3042,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
       renderPrestigeAlertHtml(computePrestigeAlert(hist))
     );
     html += renderMetric(hist, "garageCards", t("an_garage_cards"), "#8b5cf6");
+    html += renderMetric(hist, "cardsSold", t("an_cards_sold"), "#f59e0b");
     // v0.0.635: блок «Гараж» (плитки + картка метрики + графік) прибрано,
     // історію див. git до v0.0.635.
     html += renderRacesDashboard(hist);
@@ -3075,7 +3096,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
         const key = metricEl.dataset.key;
         if (!key) return;
         const color = ({
-          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6"
+          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6", cardsSold: "#f59e0b"
         })[key] || "var(--accent)";
         const wrap = metricEl.querySelector(".an-chart-wrap");
         if (!wrap) return;
