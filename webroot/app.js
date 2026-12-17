@@ -324,6 +324,7 @@ toast_sync_busy: "Синхронізація вже виконується",
       an_garage_cards: "Карт у гаражі",
       an_cards_sold: "Карт продано",
       an_events_entered: "Входів у івенти",
+      an_num_sessions: "Кількість сесій",
        an_races: "Заїзди",
        an_delta_24h: "/ 24г",
       an_record_gain: "Піковий день: <b>+{value}</b> ({date})",
@@ -567,6 +568,7 @@ toast_sync_busy: "Sync already in progress",
       an_garage_cards: "Garage cards",
       an_cards_sold: "Cards sold",
       an_events_entered: "Event entries",
+      an_num_sessions: "Number of sessions",
        an_races: "Races",
        an_delta_24h: "/ 24h",
       an_record_gain: "Best day: <b>+{value}</b> ({date})",
@@ -1732,7 +1734,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // можливих артефактів усіченого запису: відкидаємо рядки без валідної
     // ISO-дати або з не-скінченними числовими полями.
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1786,7 +1788,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // імпортів — лишаємо лише один канонічний запис на кожну дату (останній
     // запис у масиві «перебиває» попередні).
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1894,14 +1896,17 @@ an_accuracy: "Forecast accuracy: {pct}%",
     const lines = data.split(/\r?\n/);
     let cardsSold = null;
     let eventsEntered = null;
+    let numSessions = null;
     for (const line of lines) {
       const m1 = line.match(/^CardsSold=[0-9A-Fa-f]{8},i(-?\d+)$/);
       if (m1) { cardsSold = Number(m1[1]); continue; }
       const m2 = line.match(/^EventsEntered=[0-9A-Fa-f]{8},i(-?\d+)$/);
       if (m2) { eventsEntered = Number(m2[1]); continue; }
+      const m3 = line.match(/^NumSessions=[0-9A-Fa-f]{8},i(-?\d+)$/);
+      if (m3) { numSessions = Number(m3[1]); continue; }
     }
-    if (cardsSold == null && eventsEntered == null) return null;
-    return { cardsSold: Number.isFinite(cardsSold) ? cardsSold : null, eventsEntered: Number.isFinite(eventsEntered) ? eventsEntered : null };
+    if (cardsSold == null && eventsEntered == null && numSessions == null) return null;
+    return { cardsSold: Number.isFinite(cardsSold) ? cardsSold : null, eventsEntered: Number.isFinite(eventsEntered) ? eventsEntered : null, numSessions: Number.isFinite(numSessions) ? numSessions : null };
   }
 
   async function recordSnapshotIfNeeded() {
@@ -1949,6 +1954,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
       if (analytics) {
         if (analytics.cardsSold != null) entry.cardsSold = analytics.cardsSold;
         if (analytics.eventsEntered != null) entry.eventsEntered = analytics.eventsEntered;
+        if (analytics.numSessions != null) entry.numSessions = analytics.numSessions;
       }
       history.sort((a, b) => a.date.localeCompare(b.date));
       await saveHistory(history);
@@ -3052,6 +3058,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
     html += renderMetric(hist, "garageCards", t("an_garage_cards"), "#8b5cf6");
     html += renderMetric(hist, "cardsSold", t("an_cards_sold"), "#f59e0b");
     html += renderMetric(hist, "eventsEntered", t("an_events_entered"), "#06b6d4");
+    html += renderMetric(hist, "numSessions", t("an_num_sessions"), "#ec4899");
     // v0.0.635: блок «Гараж» (плитки + картка метрики + графік) прибрано,
     // історію див. git до v0.0.635.
     html += renderRacesDashboard(hist);
@@ -3105,7 +3112,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
         const key = metricEl.dataset.key;
         if (!key) return;
         const color = ({
-          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6", cardsSold: "#f59e0b", eventsEntered: "#06b6d4"
+          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6", cardsSold: "#f59e0b", eventsEntered: "#06b6d4", numSessions: "#ec4899"
         })[key] || "var(--accent)";
         const wrap = metricEl.querySelector(".an-chart-wrap");
         if (!wrap) return;
