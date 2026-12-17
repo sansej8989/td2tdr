@@ -326,6 +326,7 @@ toast_sync_busy: "Синхронізація вже виконується",
       an_events_entered: "Входів у івенти",
       an_num_sessions: "Кількість сесій",
       an_total_spend: "Загальна сума витрат",
+      an_total_packs: "Всього паків",
        an_races: "Заїзди",
        an_delta_24h: "/ 24г",
       an_record_gain: "Піковий день: <b>+{value}</b> ({date})",
@@ -571,6 +572,7 @@ toast_sync_busy: "Sync already in progress",
       an_events_entered: "Event entries",
       an_num_sessions: "Number of sessions",
       an_total_spend: "Total spend",
+      an_total_packs: "Total packs",
        an_races: "Races",
        an_delta_24h: "/ 24h",
       an_record_gain: "Best day: <b>+{value}</b> ({date})",
@@ -1736,7 +1738,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // можливих артефактів усіченого запису: відкидаємо рядки без валідної
     // ISO-дати або з не-скінченними числовими полями.
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "totalSpend", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "totalSpend", "totalPacks", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1790,7 +1792,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // імпортів — лишаємо лише один канонічний запис на кожну дату (останній
     // запис у масиві «перебиває» попередні).
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "totalSpend", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "cardsSold", "eventsEntered", "numSessions", "totalSpend", "totalPacks", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1900,6 +1902,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     let eventsEntered = null;
     let numSessions = null;
     let totalSpend = null;
+    let totalPacks = null;
     for (const line of lines) {
       const m1 = line.match(/^CardsSold=[0-9A-Fa-f]{8},i(-?\d+)$/);
       if (m1) { cardsSold = Number(m1[1]); continue; }
@@ -1909,9 +1912,11 @@ an_accuracy: "Forecast accuracy: {pct}%",
       if (m3) { numSessions = Number(m3[1]); continue; }
       const m4 = line.match(/^TotalSpend=[0-9A-Fa-f]{8},f(-?\d+(?:\.\d+)?)$/);
       if (m4) { totalSpend = Number(m4[1]); continue; }
+      const m5 = line.match(/^TotalPacks=[0-9A-Fa-f]{8},i(-?\d+)$/);
+      if (m5) { totalPacks = Number(m5[1]); continue; }
     }
-    if (cardsSold == null && eventsEntered == null && numSessions == null && totalSpend == null) return null;
-    return { cardsSold: Number.isFinite(cardsSold) ? cardsSold : null, eventsEntered: Number.isFinite(eventsEntered) ? eventsEntered : null, numSessions: Number.isFinite(numSessions) ? numSessions : null, totalSpend: Number.isFinite(totalSpend) ? totalSpend : null };
+    if (cardsSold == null && eventsEntered == null && numSessions == null && totalSpend == null && totalPacks == null) return null;
+    return { cardsSold: Number.isFinite(cardsSold) ? cardsSold : null, eventsEntered: Number.isFinite(eventsEntered) ? eventsEntered : null, numSessions: Number.isFinite(numSessions) ? numSessions : null, totalSpend: Number.isFinite(totalSpend) ? totalSpend : null, totalPacks: Number.isFinite(totalPacks) ? totalPacks : null };
   }
 
   async function recordSnapshotIfNeeded() {
@@ -1961,6 +1966,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
         if (analytics.eventsEntered != null) entry.eventsEntered = analytics.eventsEntered;
         if (analytics.numSessions != null) entry.numSessions = analytics.numSessions;
         if (analytics.totalSpend != null) entry.totalSpend = analytics.totalSpend;
+        if (analytics.totalPacks != null) entry.totalPacks = analytics.totalPacks;
       }
       history.sort((a, b) => a.date.localeCompare(b.date));
       await saveHistory(history);
@@ -3066,6 +3072,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
     html += renderMetric(hist, "eventsEntered", t("an_events_entered"), "#06b6d4");
     html += renderMetric(hist, "numSessions", t("an_num_sessions"), "#ec4899");
     html += renderMetric(hist, "totalSpend", t("an_total_spend"), "#14b8a6");
+    html += renderMetric(hist, "totalPacks", t("an_total_packs"), "#f97316");
     // v0.0.635: блок «Гараж» (плитки + картка метрики + графік) прибрано,
     // історію див. git до v0.0.635.
     html += renderRacesDashboard(hist);
@@ -3119,7 +3126,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
         const key = metricEl.dataset.key;
         if (!key) return;
         const color = ({
-          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6", cardsSold: "#f59e0b", eventsEntered: "#06b6d4", numSessions: "#ec4899"
+          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6", cardsSold: "#f59e0b", eventsEntered: "#06b6d4", numSessions: "#ec4899", totalSpend: "#14b8a6", totalPacks: "#f97316"
         })[key] || "var(--accent)";
         const wrap = metricEl.querySelector(".an-chart-wrap");
         if (!wrap) return;
