@@ -317,6 +317,7 @@ toast_sync_busy: "Синхронізація вже виконується",
       an_cash: "Cash",
       an_gold: "Gold",
       an_prestige: "Престиж",
+      an_garage_cards: "Карт у гаражі",
        an_races: "Заїзди",
        an_delta_24h: "/ 24г",
       an_record_gain: "Піковий день: <b>+{value}</b> ({date})",
@@ -557,6 +558,7 @@ toast_sync_busy: "Sync already in progress",
       an_cash: "Cash",
       an_gold: "Gold",
       an_prestige: "Prestige",
+      an_garage_cards: "Garage cards",
        an_races: "Races",
        an_delta_24h: "/ 24h",
       an_record_gain: "Best day: <b>+{value}</b> ({date})",
@@ -1722,7 +1724,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // можливих артефактів усіченого запису: відкидаємо рядки без валідної
     // ISO-дати або з не-скінченними числовими полями.
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1776,7 +1778,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
     // імпортів — лишаємо лише один канонічний запис на кожну дату (останній
     // запис у масиві «перебиває» попередні).
     const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
+    const NUMERIC_FIELDS = ["cash", "gold", "prestige", "garageCards", "battleTotal", "battleWins", "battleDraws", "battleLosses"];
     const isValidEntry = (h) => {
       if (!h || typeof h !== "object") return false;
       if (typeof h.date !== "string" || !DATE_RE.test(h.date)) return false;
@@ -1827,7 +1829,27 @@ an_accuracy: "Forecast accuracy: {pct}%",
   async function getResourceSnapshot() {
     const data = await readSourceFile(SRC_USER, SRC_USER_ROOT, DST_USER);
     if (!data) return null;
-    const r = { cash: parseUserResource("Cash", data), gold: parseUserResource("Gold", data), prestige: parseUserResource("FestivalPasses", data) };
+    const r = { cash: parseUserResource("Cash", data), gold: parseUserResource("Gold", data) };
+    // v0.0.646: реальне prestige — з останнього валідного рядка history.jsonl
+    // (числове поле prestige, ідемо з кінця), fallback — FestivalPasses з user.dat.
+    let prestige = null;
+    try {
+      const hist = await readSourceFile(HISTORY_FILE, altPath(HISTORY_FILE));
+      if (hist) {
+        const lines = hist.split(/\r?\n/);
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const t = lines[i].trim();
+          if (!t) continue;
+          let parsed;
+          try { parsed = JSON.parse(t); } catch (e) { continue; }
+          if (parsed && typeof parsed === "object" && typeof parsed.prestige === "number" && Number.isFinite(parsed.prestige)) {
+            prestige = parsed.prestige;
+            break;
+          }
+        }
+      }
+    } catch (e) { /* non-fatal */ }
+    r.prestige = prestige != null ? prestige : parseUserResource("FestivalPasses", data);
     // v0.0.516 Patch I: якщо ВСІ поля null — це помилка парсингу, а не
     // реальний баланс 0/0/0. Повертаємо null, щоб recordSnapshotIfNeeded
     // не створював «порожній» знімок.
@@ -1852,7 +1874,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
       const battleWins = cards.reduce((sum, c) => sum + (c.cardWins || 0), 0);
       const battleDraws = cards.reduce((sum, c) => sum + (c.cardDraws || 0), 0);
       const battleLosses = cards.reduce((sum, c) => sum + (c.cardLosses || 0), 0);
-      return { battleTotal: battleWins + battleDraws + battleLosses, battleWins, battleDraws, battleLosses };
+      return { battleTotal: battleWins + battleDraws + battleLosses, battleWins, battleDraws, battleLosses, garageCards: cards.length };
     } catch (e) {
       return null;
     }
@@ -1898,6 +1920,7 @@ an_accuracy: "Forecast accuracy: {pct}%",
         if (races.battleWins != null) entry.battleWins = races.battleWins;
         if (races.battleDraws != null) entry.battleDraws = races.battleDraws;
         if (races.battleLosses != null) entry.battleLosses = races.battleLosses;
+        if (races.garageCards != null) entry.garageCards = races.garageCards;
       }
       history.sort((a, b) => a.date.localeCompare(b.date));
       await saveHistory(history);
@@ -2998,6 +3021,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
       1000,
       renderPrestigeAlertHtml(computePrestigeAlert(hist))
     );
+    html += renderMetric(hist, "garageCards", t("an_garage_cards"), "#8b5cf6");
     // v0.0.635: блок «Гараж» (плитки + картка метрики + графік) прибрано,
     // історію див. git до v0.0.635.
     html += renderRacesDashboard(hist);
@@ -3051,7 +3075,7 @@ const breakdownBar = breakdownAvailable && breakdownTotal > 0
         const key = metricEl.dataset.key;
         if (!key) return;
         const color = ({
-          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171"
+          cash: "#3ddc84", gold: "#ffb545", prestige: "#a06bff", battleTotal: "#f87171", garageCards: "#8b5cf6"
         })[key] || "var(--accent)";
         const wrap = metricEl.querySelector(".an-chart-wrap");
         if (!wrap) return;
